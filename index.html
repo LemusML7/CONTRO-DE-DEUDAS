@@ -68,6 +68,10 @@
     let deudas = JSON.parse(localStorage.getItem('deudas') || '[]');
     cargarDeudas();
 
+    function formatoLempiras(num) {
+      return num.toLocaleString('es-HN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    }
+
     function agregarDeuda(){
       const nombre = document.getElementById('nombre').value.trim();
       const cantidad = parseFloat(document.getElementById('cantidad').value) || 0;
@@ -110,15 +114,15 @@
     function cargarDeudas(){
       const lista = document.getElementById('lista-deudas');
       const totalGeneral = deudas.reduce((sum, d) => sum + d.saldo, 0);
-      document.getElementById('total-general').textContent = totalGeneral.toFixed(2);
+      document.getElementById('total-general').textContent = formatoLempiras(totalGeneral);
       if(deudas.length === 0){lista.innerHTML = '<div class="vacio">No tienes deudas registradas</div>';return;}
       lista.innerHTML = deudas.map(d => `
         <div class="deuda-card">
           <div class="deuda-header">
             <div class="nombre">${d.nombre}</div>
-            <div class="saldo ${d.saldo === 0 ? 'pagado' : ''}">L${d.saldo.toFixed(2)}</div>
+            <div class="saldo ${d.saldo === 0 ? 'pagado' : ''}">L${formatoLempiras(d.saldo)}</div>
           </div>
-          <div style="font-size:13px;color:#666">Deuda original: L${d.original.toFixed(2)}</div>
+          <div style="font-size:13px;color:#666">Deuda original: L${formatoLempiras(d.original)}</div>
           ${d.saldo > 0 ? `
             <div class="btn-row">
               <button class="abonar" onclick="toggleBox(${d.id}, 'abonar')">💵 Abonar</button>
@@ -136,7 +140,7 @@
           ${d.historial.length > 0 ? `
             <div class="historial">
               <strong>Movimientos:</strong>
-              ${d.historial.map(h => `<div class="historial-item">${h.fecha} - ${h.tipo}: L${h.monto.toFixed(2)}</div>`).join('')}
+              ${d.historial.map(h => `<div class="historial-item">${h.fecha} - ${h.tipo}: L${formatoLempiras(h.monto)}</div>`).join('')}
             </div>
           ` : ''}
           <button class="eliminar" onclick="eliminarDeuda(${d.id})">Eliminar</button>
