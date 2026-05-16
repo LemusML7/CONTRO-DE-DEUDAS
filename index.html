@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#d32f2f">
+  <title>Control de Deudas</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif}
+    body{background:linear-gradient(135deg,#d32f2f 0%,#f44336 100%);min-height:100vh;padding:15px}
+    .container{max-width:700px;margin:0 auto;background:white;padding:25px;border-radius:15px;box-shadow:0 8px 30px rgba(0,0,0,0.2)}
+    h1{text-align:center;color:#d32f2f;margin-bottom:20px;font-size:26px}
+    .form-group{margin-bottom:15px}
+    label{display:block;margin-bottom:6px;font-weight:600;color:#333;font-size:14px}
+    input{width:100%;padding:12px;border:2px solid #e0e0e0;border-radius:8px;font-size:15px}
+    input:focus{outline:none;border-color:#d32f2f}
+    button{width:100%;background:#d32f2f;color:white;border:none;padding:14px;border-radius:8px;font-size:16px;font-weight:600;cursor:pointer;margin-top:10px}
+    button:hover{background:#b71c1c}
+    button.abonar{background:#4caf50}
+    button.abonar:hover{background:#388e3c}
+    button.agregar{background:#ff9800}
+    button.agregar:hover{background:#f57c00}
+    button.eliminar{background:#757575;margin-top:5px;font-size:14px;padding:8px}
+    .btn-row{display:flex;gap:10px}
+    .btn-row button{flex:1}
+    .deuda-card{background:#fff3f3;border:2px solid #ffcdd2;border-radius:10px;padding:15px;margin-bottom:15px}
+    .deuda-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+    .nombre{font-size:20px;font-weight:700;color:#d32f2f}
+    .saldo{font-size:28px;font-weight:700;color:#d32f2f}
+    .saldo.pagado{color:#4caf50}
+    .accion-box{background:#e8f5e9;padding:12px;border-radius:8px;margin-top:10px;display:none}
+    .accion-box.active{display:block}
+    .accion-box.agregar{background:#fff3e0}
+    .historial{margin-top:10px;border-top:1px solid #ffcdd2;padding-top:10px}
+    .historial-item{font-size:14px;color:#555;padding:5px 0;border-bottom:1px dashed #ffcdd2}
+    .total-general{background:#263238;color:white;text-align:center;padding:20px;border-radius:10px;margin-bottom:20px}
+    .total-general .valor{font-size:36px;font-weight:700}
+    .vacio{text-align:center;color:#666;padding:20px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>💰 Control de Deudas</h1>
+    
+    <div class="total-general">
+      <div>Total que debes</div>
+      <div class="valor">L<span id="total-general">0.00</span></div>
+    </div>
+
+    <div class="form-group">
+      <label>¿A quién le debes?</label>
+      <input type="text" id="nombre" placeholder="Ej: Juan Pérez, Ferretería San Isidro">
+    </div>
+    
+    <div class="form-group">
+      <label>Cantidad que debes L</label>
+      <input type="number" id="cantidad" placeholder="0.00" step="0.01" min="0">
+    </div>
+    
+    <button onclick="agregarDeuda()">+ Agregar Deuda Nueva</button>
+
+    <div id="lista-deudas" style="margin-top:25px"></div>
+  </div>
+
+  <script>
+    let deudas = JSON.parse(localStorage.getItem('deudas') || '[]');
+    cargarDeudas();
+
+    function agregarDeuda(){
+      const nombre = document.getElementById('nombre').value.trim();
+      const cantidad = parseFloat(document.getElementById('cantidad').value) || 0;
+      if(!nombre || cantidad <= 0){alert('Pon el nombre y una cantidad válida');return;}
+      deudas.push({id: Date.now(),nombre:nombre,original:cantidad,saldo:cantidad,historial:[]});
+      guardar();limpiarForm();cargarDeudas();
+    }
+
+    function abonar(id){
+      const input = document.getElementById(`abono-${id}`);
+      const cantidad = parseFloat(input.value) || 0;
+      const deuda = deudas.find(d => d.id === id);
+      if(!deuda || cantidad <= 0){alert('Pon una cantidad válida');return;}
+      if(cantidad > deuda.saldo){alert('No puedes abonar más de lo que debes');return;}
+      deuda.saldo -= cantidad;
+      deuda.historial.unshift({fecha: new Date().toLocaleDateString(),tipo: 'Abono',monto: cantidad});
+      guardar();cargarDeudas();
+    }
+
+    function aumentarDeuda(id){
+      const input = document.getElementById(`agregar-${id}`);
+      const cantidad = parseFloat(input.value) || 0;
+      const deuda = deudas.find(d => d.id === id);
+      if(!deuda || cantidad <= 0){alert('Pon una cantidad válida');return;}
+      deuda.saldo += cantidad;deuda.original += cantidad;
+      deuda.historial.unshift({fecha: new Date().toLocaleDateString(),tipo: 'Aumento',monto: cantidad});
+      guardar();cargarDeudas();
+    }
+
+    function eliminarDeuda(id){
+      if(confirm('¿Eliminar esta deuda?')){deudas = deudas.filter(d => d.id !== id);guardar();cargarDeudas();}
+    }
+
+    function toggleBox(id, tipo){
+      document.getElementById(`abonar-box-${id}`).classList.remove('active');
+      document.getElementById(`agregar-box-${id}`).classList.remove('active');
+      document.getElementById(`${tipo}-box-${id}`).classList.add('active');
+    }
+
+    function cargarDeudas(){
+      const lista = document.getElementById('lista-deudas');
+      const totalGeneral = deudas.reduce((sum, d) => sum + d.saldo, 0);
+      document.getElementById('total-general').textContent = totalGeneral.toFixed(2);
+      if(deudas.length === 0){lista.innerHTML = '<div class="vacio">No tienes deudas registradas</div>';return;}
+      lista.innerHTML = deudas.map(d => `
+        <div class="deuda-card">
+          <div class="deuda-header">
+            <div class="nombre">${d.nombre}</div>
+            <div class="saldo ${d.saldo === 0 ? 'pagado' : ''}">L${d.saldo.toFixed(2)}</div>
+          </div>
+          <div style="font-size:13px;color:#666">Deuda original: L${d.original.toFixed(2)}</div>
+          ${d.saldo > 0 ? `
+            <div class="btn-row">
+              <button class="abonar" onclick="toggleBox(${d.id}, 'abonar')">💵 Abonar</button>
+              <button class="agregar" onclick="toggleBox(${d.id}, 'agregar')">➕ Agregar</button>
+            </div>
+            <div class="accion-box" id="abonar-box-${d.id}">
+              <input type="number" id="abono-${d.id}" placeholder="Cantidad a abonar" step="0.01" min="0">
+              <button class="abonar" onclick="abonar(${d.id})">Confirmar Abono</button>
+            </div>
+            <div class="accion-box agregar" id="agregar-box-${d.id}">
+              <input type="number" id="agregar-${d.id}" placeholder="Cantidad que sacaste" step="0.01" min="0">
+              <button class="agregar" onclick="aumentarDeuda(${d.id})">Confirmar Aumento</button>
+            </div>
+          ` : '<div style="color:#4caf50;font-weight:600;margin-top:10px">✅ Pagado</div>'}
+          ${d.historial.length > 0 ? `
+            <div class="historial">
+              <strong>Movimientos:</strong>
+              ${d.historial.map(h => `<div class="historial-item">${h.fecha} - ${h.tipo}: L${h.monto.toFixed(2)}</div>`).join('')}
+            </div>
+          ` : ''}
+          <button class="eliminar" onclick="eliminarDeuda(${d.id})">Eliminar</button>
+        </div>
+      `).join('');
+    }
+
+    function limpiarForm(){
+      document.getElementById('nombre').value = '';
+      document.getElementById('cantidad').value = '';
+    }
+
+    function guardar(){
+      localStorage.setItem('deudas', JSON.stringify(deudas));
+    }
+
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.register('./sw.js');
+    }
+  </script>
+</body>
+</html>
